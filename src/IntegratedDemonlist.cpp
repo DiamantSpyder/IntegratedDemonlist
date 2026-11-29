@@ -40,6 +40,3 @@ void IntegratedDemonlist::loadAREDL(TaskHolder<web::WebResponse>& listener, Func
         }
     );
 }
-        }
-    );
-}
