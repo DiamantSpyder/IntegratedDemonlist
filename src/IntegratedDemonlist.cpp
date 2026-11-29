@@ -47,3 +47,7 @@ void IntegratedDemonlist::loadPemonlist(TaskHolder<web::WebResponse>& listener, 
     success();
 }
 
+void IntegratedDemonlist::loadAREDLPacks(TaskHolder<web::WebResponse>& listener, Function<void()> success, CopyableFunction<void(int)> failure) {
+    aredlPacks.clear();
+    success();
+}
