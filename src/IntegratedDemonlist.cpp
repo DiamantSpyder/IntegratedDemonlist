@@ -1,9 +1,5 @@
-#include "../classes/IDPackLayer.hpp"
-#include "../IntegratedDemonlist.hpp"
-#include <Geode/binding/GJSearchObject.hpp>
-#include <Geode/cocos/layers_scenes_transitions_nodes/CCTransition.h>
-#include <Geode/modify/LevelBrowserLayer.hpp>
-#include <Geode/ui/BasedButtonSprite.hpp>
+#include "IntegratedDemonlist.hpp"
+#include <jasmine/web.hpp>
 
 using namespace geode::prelude;
 
