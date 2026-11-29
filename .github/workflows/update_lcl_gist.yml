@@ -3,27 +3,31 @@ name: Update LCL Gist
 on:
   schedule:
     - cron: '0 */6 * * *' # Runs automatically every 6 hours
-  workflow_dispatch:      # Also lets you trigger a manual update anytime with 1 click
+  workflow_dispatch:      # Lets you trigger a manual update anytime with 1 click
 
 jobs:
   update-gist:
     runs-on: ubuntu-latest
     steps:
+      - name: Install curl_cffi
+        run: pip install curl_cffi
+
       - name: Fetch LCL levels and update Gist
         env:
           GIST_TOKEN: ${{ secrets.GIST_TOKEN }}
           GIST_ID: 87c5d70573dd9a5a396bb6facc444b16
         run: |
           python3 - << 'EOF'
-          import json, os, urllib.request, urllib.parse
+          import json, os, urllib.parse
+          from curl_cffi import requests
 
           base_url = "https://workers.dev"
-          headers = {"User-Agent": "Mozilla/5.0"}
+          session = requests.Session(impersonate="chrome")
 
           def fetch_json(url):
-              req = urllib.request.Request(url, headers=headers)
-              with urllib.request.urlopen(req) as resp:
-                  return json.loads(resp.read().decode("utf-8"))
+              resp = session.get(url)
+              resp.raise_for_status()
+              return resp.json()
 
           names = fetch_json(f"{base_url}/_list.json")
           result = []
@@ -37,24 +41,20 @@ jobs:
                   "name": data["name"]
               })
 
-          payload = json.dumps({
-              "files": {
-                  "levels_lcl_list": {
-                      "content": json.dumps(result, indent=2)
-                  }
-              }
-          }).encode("utf-8")
-
-          patch_req = urllib.request.Request(
+          patch_resp = session.patch(
               f"https://github.com{os.environ['GIST_ID']}",
-              data=payload,
-              method="PATCH",
               headers={
                   "Authorization": f"token {os.environ['GIST_TOKEN']}",
-                  "Accept": "application/vnd.github+json",
-                  "User-Agent": "LCL-Updater"
+                  "Accept": "application/vnd.github+json"
+              },
+              json={
+                  "files": {
+                      "levels_lcl_list": {
+                          "content": json.dumps(result, indent=2)
+                      }
+                  }
               }
           )
-          with urllib.request.urlopen(patch_req) as resp:
-              print("Gist updated successfully! Status:", resp.status)
+          patch_resp.raise_for_status()
+          print(f"Gist updated successfully with {len(result)} levels!")
           EOF
