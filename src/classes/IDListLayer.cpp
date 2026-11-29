@@ -3,14 +3,16 @@
 #include <Geode/binding/AppDelegate.hpp>
 #include <Geode/binding/CustomListView.hpp>
 #include <Geode/binding/GameLevelManager.hpp>
+#include <Geode/binding/GJGameLevel.hpp>
 #include <Geode/binding/GJListLayer.hpp>
+#include <Geode/binding/GJSearchObject.hpp>
 #include <Geode/binding/InfoAlertButton.hpp>
 #include <Geode/binding/LoadingCircle.hpp>
 #include <Geode/binding/SetIDPopup.hpp>
 #include <Geode/cocos/textures/CCTextureCache.h>
 #include <Geode/loader/Mod.hpp>
 #include <Geode/utils/random.hpp>
-#include <jasmine/search.hpp>
+#include <algorithm>
 
 using namespace geode::prelude;
 
@@ -211,284 +213,305 @@ bool IDListLayer::init() {
 
     auto firstArrow = CCSprite::createWithSpriteFrameName("GJ_arrow_02_001.png");
     auto otherFirstArrow = CCSprite::createWithSpriteFrameName("GJ_arrow_02_001.png");
-    otherFirstArrow->setPosition(firstArrow->getContentSize() / 2.0f - CCPoint { 20.0f, 0.0f });
-    firstArrow->addChild(otherFirstArrow);
-    firstArrow->setScale(0.4f);
-    m_firstButton = CCMenuItemSpriteExtra::create(firstArrow, this, menu_selector(IDListLayer::onFirst));
-    m_firstButton->setPosition({ 21.5f, m_lastButton->getPositionY() });
-    m_firstButton->setID("first-button");
-    menu->addChild(m_firstButton);
 
-    m_loadingCircle = LoadingCircle::create();
-    m_loadingCircle->setParentLayer(this);
-    m_loadingCircle->setID("loading-circle");
-    m_loadingCircle->show();
-
-    showLoading();
-    setKeypadEnabled(true);
-    setKeyboardEnabled(true);
-
-    if (pemonlistEnabled && IntegratedDemonlist::pemonlistLoaded) {
-        populateList("");
-    }
-    else if (pemonlistEnabled) {
-        IntegratedDemonlist::loadPemonlist(m_pemonlistListener, [this] {
-            populateList("");
-        }, m_pemonlistFailure);
-    }
-    else if (IntegratedDemonlist::aredlLoaded) {
-        populateList("");
-    }
-    else {
-        IntegratedDemonlist::loadAREDL(m_aredlListener, [this] {
-            populateList("");
-        }, m_aredlFailure);
-    }
-
-    return true;
+otherFirstArrow->setPosition(firstArrow->getContentSize() / 2.0f - CCPoint { 20.0f, 0.0f });
+firstArrow->addChild(otherFirstArrow);
+firstArrow->setScale(0.4f);
+m_firstButton = CCMenuItemSpriteExtra::create(firstArrow, this, menu_selector(IDListLayer::onFirst));
+m_firstButton->setPosition({ 21.5f, m_lastButton->getPositionY() });
+m_firstButton->setID("first-button");
+menu->addChild(m_firstButton);
+m_loadingCircle = LoadingCircle::create();
+m_loadingCircle->setParentLayer(this);
+m_loadingCircle->setID("loading-circle");
+m_loadingCircle->show();
+showLoading();
+setKeypadEnabled(true);
+setKeyboardEnabled(true);
+if (pemonlistEnabled && IntegratedDemonlist::pemonlistLoaded) {
+    populateList("");
 }
-
+else if (pemonlistEnabled) {
+    IntegratedDemonlist::loadPemonlist(m_pemonlistListener, [this] {
+    populateList("");
+}, m_pemonlistFailure);
+}
+else if (IntegratedDemonlist::aredlLoaded) {
+    populateList("");
+}
+else {
+    IntegratedDemonlist::loadAREDL(m_aredlListener, [this] {
+    populateList("");
+}, m_aredlFailure);
+}
+return true;
+}
 void IDListLayer::onBack(CCObject* sender) {
-    CCDirector::get()->popSceneWithTransition(0.5f, kPopTransitionFade);
+CCDirector::get()->popSceneWithTransition(0.5f, kPopTransitionFade);
 }
-
 void IDListLayer::onPrevPage(CCObject* sender) {
-    page(m_page - 1);
+page(m_page - 1);
 }
-
 void IDListLayer::onNextPage(CCObject* sender) {
-    page(m_page + 1);
+page(m_page + 1);
 }
-
 void IDListLayer::onRefresh(CCObject* sender) {
-    showLoading();
-    if (pemonlistEnabled) {
-        IntegratedDemonlist::loadPemonlist(m_pemonlistListener, [this, query = m_query] {
-            populateList(std::move(query));
-        }, m_pemonlistFailure);
-    }
-    else {
-        IntegratedDemonlist::loadAREDL(m_aredlListener, [this, query = m_query] {
-            populateList(std::move(query));
-        }, m_aredlFailure);
-    }
+showLoading();
+if (pemonlistEnabled) {
+IntegratedDemonlist::loadPemonlist(m_pemonlistListener, [this, query = m_query] {
+populateList(std::move(query));
+}, m_pemonlistFailure);
 }
-
+else {
+IntegratedDemonlist::loadAREDL(m_aredlListener, [this, query = m_query] {
+populateList(std::move(query));
+}, m_aredlFailure);
+}
+}
 void IDListLayer::onStar(CCObject* sender) {
-    if (!pemonlistEnabled) return;
-    pemonlistEnabled = false;
-    m_starToggle->setColor({ 255, 255, 255 });
-    m_moonToggle->setColor({ 125, 125, 125 });
-    showLoading();
-    if (auto listTitle = static_cast<CCLabelBMFont*>(m_list->getChildByID("title"))) {
-        listTitle->setString("All Rated Extreme Demons List");
-        listTitle->limitLabelWidth(280.0f, 0.8f, 0.0f);
-    }
-    m_infoButton->m_title = "Layout Challenge List";
-    m_infoButton->m_description = aredlInfo;
-    m_fullSearchResults.clear();
-    if (IntegratedDemonlist::aredlLoaded) {
-        page(0);
-    }
-    else {
-        IntegratedDemonlist::loadAREDL(m_aredlListener, [this] {
-            page(0);
-        }, m_aredlFailure);
-    }
+if (!pemonlistEnabled) return;
+pemonlistEnabled = false;
+m_starToggle->setColor({ 255, 255, 255 });
+m_moonToggle->setColor({ 125, 125, 125 });
+showLoading();
+if (auto listTitle = static_cast<CCLabelBMFont*>(m_list->getChildByID("title"))) {
+listTitle->setString("Layout Challenge List");
+listTitle->limitLabelWidth(280.0f, 0.8f, 0.0f);
 }
-
+m_infoButton->m_title = "Layout Challenge List";
+m_infoButton->m_description = aredlInfo;
+m_fullSearchResults.clear();
+if (IntegratedDemonlist::aredlLoaded) {
+page(0);
+}
+else {
+IntegratedDemonlist::loadAREDL(m_aredlListener, [this] {
+page(0);
+}, m_aredlFailure);
+}
+}
 void IDListLayer::onMoon(CCObject* sender) {
-    if (pemonlistEnabled) return;
-    pemonlistEnabled = true;
-    m_starToggle->setColor({ 125, 125, 125 });
-    m_moonToggle->setColor({ 255, 255, 255 });
-    showLoading();
-    if (auto listTitle = static_cast<CCLabelBMFont*>(m_list->getChildByID("title"))) {
-        listTitle->setString("Pemonlist");
-        listTitle->limitLabelWidth(280.0f, 0.8f, 0.0f);
-    }
-    m_infoButton->m_title = "Pemonlist";
-    m_infoButton->m_description = pemonlistInfo;
-    m_fullSearchResults.clear();
-    if (IntegratedDemonlist::pemonlistLoaded) {
-        page(0);
-    }
-    else {
-        IntegratedDemonlist::loadPemonlist(m_pemonlistListener, [this] {
-            page(0);
-        }, m_pemonlistFailure);
-    }
+if (pemonlistEnabled) return;
+pemonlistEnabled = true;
+m_starToggle->setColor({ 125, 125, 125 });
+m_moonToggle->setColor({ 255, 255, 255 });
+showLoading();
+if (auto listTitle = static_cast<CCLabelBMFont*>(m_list->getChildByID("title"))) {
+listTitle->setString("Pemonlist");
+listTitle->limitLabelWidth(280.0f, 0.8f, 0.0f);
 }
-
+m_infoButton->m_title = "Pemonlist";
+m_infoButton->m_description = pemonlistInfo;
+m_fullSearchResults.clear();
+if (IntegratedDemonlist::pemonlistLoaded) {
+page(0);
+}
+else {
+IntegratedDemonlist::loadPemonlist(m_pemonlistListener, [this] {
+page(0);
+}, m_pemonlistFailure);
+}
+}
 void IDListLayer::onPage(CCObject* sender) {
-    auto popup = SetIDPopup::create(m_page + 1, 1, (m_fullSearchResults.size() + 9) / 10, "Go to Page", "Go", true, 1, 60.0f, false, false);
-    popup->m_delegate = this;
-    popup->show();
+auto popup = SetIDPopup::create(m_page + 1, 1, (m_fullSearchResults.size() + 9) / 10, "Go to Page", "Go", true, 1, 60.0f, false, false);
+popup->m_delegate = this;
+popup->show();
 }
-
 void IDListLayer::onRandom(CCObject* sender) {
-    page(random::generate(0uz, (m_fullSearchResults.size() - 1) / 10));
+page(random::generate(0uz, (m_fullSearchResults.size() - 1) / 10));
 }
-
 void IDListLayer::onFirst(CCObject* sender) {
-    page(0);
+page(0);
 }
-
 void IDListLayer::onLast(CCObject* sender) {
-    page((m_fullSearchResults.size() - 1) / 10);
+page((m_fullSearchResults.size() - 1) / 10);
 }
-
 void IDListLayer::showLoading() {
-    m_pageLabel->setString(fmt::to_string(m_page + 1).c_str());
-    m_loadingCircle->setVisible(true);
-    if (auto listView = m_list->m_listView) listView->setVisible(false);
-    m_searchBarMenu->setVisible(false);
-    m_countLabel->setVisible(false);
-    m_leftButton->setVisible(false);
-    m_rightButton->setVisible(false);
-    m_firstButton->setVisible(false);
-    m_lastButton->setVisible(false);
-    m_pageButton->setVisible(false);
-    m_randomButton->setVisible(false);
+m_pageLabel->setString(fmt::to_string(m_page + 1).c_str());
+m_loadingCircle->setVisible(true);
+if (auto listView = m_list->m_listView) listView->setVisible(false);
+m_searchBarMenu->setVisible(false);
+m_countLabel->setVisible(false);
+m_leftButton->setVisible(false);
+m_rightButton->setVisible(false);
+m_firstButton->setVisible(false);
+m_lastButton->setVisible(false);
+m_pageButton->setVisible(false);
+m_randomButton->setVisible(false);
 }
-
 void IDListLayer::populateList(std::string query) {
-    m_fullSearchResults.clear();
-    auto searchSprite = static_cast<CCSprite*>(m_searchButton->getNormalImage());
-    if (query.empty()) {
-        for (auto& level : pemonlistEnabled ? IntegratedDemonlist::pemonlist : IntegratedDemonlist::aredl) {
-            m_fullSearchResults.push_back(fmt::to_string(level.id));
-        }
-        searchSprite->setDisplayFrame(CCSpriteFrameCache::get()->spriteFrameByName("gj_findBtn_001.png"));
-    }
-    else {
-        auto lowerQuery = string::toLower(query);
-        for (auto& level : pemonlistEnabled ? IntegratedDemonlist::pemonlist : IntegratedDemonlist::aredl) {
-            if (!string::toLower(level.name).contains(lowerQuery)) continue;
-            m_fullSearchResults.push_back(fmt::to_string(level.id));
-        }
-        auto texture = CCTextureCache::get()->addImage("ID_findBtnOn_001.png"_spr, false);
-        searchSprite->setDisplayFrame(CCSpriteFrame::createWithTexture(texture, { { 0.0f, 0.0f }, texture->getContentSize() }));
-    }
-
-    m_query = std::move(query);
-
-    if (m_fullSearchResults.empty()) {
-        loadLevelsFinished(CCArray::create(), "", 0);
-        m_countLabel->setString("");
-    }
-    else {
-        auto glm = GameLevelManager::get();
-        glm->m_levelManagerDelegate = this;
-
-        auto searchObject = jasmine::search::getObject(
-            m_fullSearchResults.begin() + m_page * 10,
-            std::min(m_fullSearchResults.end(), m_fullSearchResults.begin() + (m_page + 1) * 10)
-        );
-
-        if (auto storedLevels = glm->getStoredOnlineLevels(jasmine::search::getKey(searchObject))) {
-            loadLevelsFinished(storedLevels, "", 0);
-            setupPageInfo("", "");
-        }
-        else glm->getOnlineLevels(searchObject);
-    }
+m_fullSearchResults.clear();
+auto searchSprite = static_cast<CCSprite*>(m_searchButton->getNormalImage());
+if (query.empty()) {
+for (auto& level : pemonlistEnabled ? IntegratedDemonlist::pemonlist : IntegratedDemonlist::aredl) {
+m_fullSearchResults.push_back(fmt::to_string(level.id));
 }
-
+searchSprite->setDisplayFrame(CCSpriteFrameCache::get()->spriteFrameByName("gj_findBtn_001.png"));
+}
+else {
+auto lowerQuery = string::toLower(query);
+for (auto& level : pemonlistEnabled ? IntegratedDemonlist::pemonlist : IntegratedDemonlist::aredl) {
+if (!string::toLower(level.name).contains(lowerQuery)) continue;
+m_fullSearchResults.push_back(fmt::to_string(level.id));
+}
+auto texture = CCTextureCache::get()->addImage("ID_findBtnOn_001.png"_spr, false);
+searchSprite->setDisplayFrame(CCSpriteFrame::createWithTexture(texture, { { 0.0f, 0.0f }, texture->getContentSize() }));
+}
+m_query = std::move(query);
+if (m_fullSearchResults.empty()) {
+loadLevelsFinished(CCArray::create(), "", 0);
+m_countLabel->setString("");
+return;
+}
+auto startIdx = m_page * 10;
+auto endIdx = std::min<size_t>(m_fullSearchResults.size(), (m_page + 1) * 10);
+m_pendingPageIDs.clear();
+for (size_t i = startIdx; i < endIdx; ++i) {
+m_pendingPageIDs.push_back(geode::utils::numFromString(m_fullSearchResults[i]).unwrapOr(0));
+}
+if (m_fetchedLevels) m_fetchedLevels->release();
+m_fetchedLevels = CCArray::create();
+m_fetchedLevels->retain();
+m_pendingRequests = m_pendingPageIDs.size();
+auto glm = GameLevelManager::get();
+glm->m_levelManagerDelegate = this;
+// Query each level ID individually via SearchType::Search so unlisted levels are returned
+for (int id : m_pendingPageIDs) {
+auto searchObj = GJSearchObject::create(SearchType::Search, fmt::to_string(id));
+if (auto stored = glm->getStoredOnlineLevels(searchObj->getKey())) {
+for (auto* lvl : CCArrayExt<GJGameLevel*>(stored)) {
+if (lvl->m_levelID == id) {
+m_fetchedLevels->addObject(lvl);
+break;
+}
+}
+m_pendingRequests--;
+}
+else {
+glm->getOnlineLevels(searchObj);
+}
+}
+if (m_pendingRequests <= 0) {
+loadLevelsFinished(m_fetchedLevels, "", 0);
+setupPageInfo("", "");
+}
+}
 void IDListLayer::loadLevelsFinished(CCArray* levels, const char*, int) {
-    if (auto listView = m_list->m_listView) {
-        listView->removeFromParent();
-        listView->release();
-    }
-
-    auto listView = CustomListView::create(levels, BoomListType::Level, 190.0f, 356.0f);
-    listView->retain();
-    m_list->addChild(listView, 6, 9);
-    m_list->m_listView = listView;
-
-    m_searchBarMenu->setVisible(true);
-    m_countLabel->setVisible(true);
-    m_loadingCircle->setVisible(false);
-    auto size = m_fullSearchResults.size();
-    if (size > 10) {
-        auto maxPage = (size - 1) / 10;
-        m_leftButton->setVisible(m_page > 0);
-        m_rightButton->setVisible(m_page < maxPage);
-        m_firstButton->setVisible(m_page > 0);
-        m_lastButton->setVisible(m_page < maxPage);
-        m_pageButton->setVisible(true);
-        m_randomButton->setVisible(true);
-    }
+if (m_pendingRequests > 0 && levels != m_fetchedLevels) {
+for (auto* lvl : CCArrayExt<GJGameLevel*>(levels)) {
+if (std::find(m_pendingPageIDs.begin(), m_pendingPageIDs.end(), lvl->m_levelID.value()) != m_pendingPageIDs.end()) {
+m_fetchedLevels->addObject(lvl);
 }
-
+}
+m_pendingRequests--;
+if (m_pendingRequests > 0) return;
+auto ordered = CCArray::create();
+for (int targetID : m_pendingPageIDs) {
+for (auto* lvl : CCArrayExt<GJGameLevel*>(m_fetchedLevels)) {
+if (lvl->m_levelID == targetID) {
+ordered->addObject(lvl);
+break;
+}
+}
+}
+m_fetchedLevels->removeAllObjects();
+m_fetchedLevels->addObjectsFromArray(ordered);
+levels = m_fetchedLevels;
+setupPageInfo("", "");
+}
+if (auto listView = m_list->m_listView) {
+listView->removeFromParent();
+listView->release();
+}
+auto listView = CustomListView::create(levels, BoomListType::Level, 190.0f, 356.0f);
+listView->retain();
+m_list->addChild(listView, 6, 9);
+m_list->m_listView = listView;
+m_searchBarMenu->setVisible(true);
+m_countLabel->setVisible(true);
+m_loadingCircle->setVisible(false);
+auto size = m_fullSearchResults.size();
+if (size > 10) {
+auto maxPage = (size - 1) / 10;
+m_leftButton->setVisible(m_page > 0);
+m_rightButton->setVisible(m_page < maxPage);
+m_firstButton->setVisible(m_page > 0);
+m_lastButton->setVisible(m_page < maxPage);
+m_pageButton->setVisible(true);
+m_randomButton->setVisible(true);
+}
+}
 void IDListLayer::loadLevelsFailed(const char*, int) {
-    m_searchBarMenu->setVisible(true);
-    m_countLabel->setVisible(true);
-    m_loadingCircle->setVisible(false);
-    FLAlertLayer::create("Load Failed", "Failed to load levels. Please try again later.", "OK")->show();
+if (m_pendingRequests > 0) {
+m_pendingRequests--;
+if (m_pendingRequests <= 0) {
+loadLevelsFinished(m_fetchedLevels, "", 0);
+setupPageInfo("", "");
 }
-
+return;
+}
+m_searchBarMenu->setVisible(true);
+m_countLabel->setVisible(true);
+m_loadingCircle->setVisible(false);
+FLAlertLayer::create("Load Failed", "Failed to load levels. Please try again later.", "OK")->show();
+}
 void IDListLayer::setupPageInfo(std::string, const char*) {
-    m_countLabel->setString(fmt::format("{} to {} of {}", m_page * 10 + 1,
-        std::min<int>(m_fullSearchResults.size(), (m_page + 1) * 10), m_fullSearchResults.size()).c_str());
-    m_countLabel->limitLabelWidth(100.0f, 0.6f, 0.0f);
+m_countLabel->setString(fmt::format("{} to {} of {}", m_page * 10 + 1,
+std::min(m_fullSearchResults.size(), (m_page + 1) * 10), m_fullSearchResults.size()).c_str());
+m_countLabel->limitLabelWidth(100.0f, 0.6f, 0.0f);
 }
-
 void IDListLayer::onSearch(CCObject* sender) {
-    auto& query = m_searchBar->getString();
-    if (m_query != query) {
-        showLoading();
-        if (pemonlistEnabled) {
-            IntegratedDemonlist::loadPemonlist(m_pemonlistListener, [this, query = query] {
-                m_page = 0;
-                populateList(std::move(query));
-            }, m_pemonlistFailure);
-        }
-        else {
-            IntegratedDemonlist::loadAREDL(m_aredlListener, [this, query = query] {
-                m_page = 0;
-                populateList(std::move(query));
-            }, m_aredlFailure);
-        }
-    }
+auto& query = m_searchBar->getString();
+if (m_query != query) {
+showLoading();
+if (pemonlistEnabled) {
+IntegratedDemonlist::loadPemonlist(m_pemonlistListener, [this, query = query] {
+m_page = 0;
+populateList(std::move(query));
+}, m_pemonlistFailure);
 }
-
+else {
+IntegratedDemonlist::loadAREDL(m_aredlListener, [this, query = query] {
+m_page = 0;
+populateList(std::move(query));
+}, m_aredlFailure);
+}
+}
+}
 void IDListLayer::page(int page) {
-    auto maxPage = (m_fullSearchResults.size() + 9) / 10;
-    m_page = maxPage > 0 ? (maxPage + (page % maxPage)) % maxPage : 0;
-    showLoading();
-    populateList(m_query);
+auto maxPage = (m_fullSearchResults.size() + 9) / 10;
+m_page = maxPage > 0 ? (maxPage + (page % maxPage)) % maxPage : 0;
+showLoading();
+populateList(m_query);
 }
-
 void IDListLayer::keyDown(enumKeyCodes key, double timestamp) {
-    switch (key) {
-        case KEY_Left:
-        case CONTROLLER_Left:
-            if (m_leftButton->isVisible()) page(m_page - 1);
-            break;
-        case KEY_Right:
-        case CONTROLLER_Right:
-            if (m_rightButton->isVisible()) page(m_page + 1);
-            break;
-        case KEY_Enter:
-            onSearch(nullptr);
-            break;
-        default:
-            CCLayer::keyDown(key, timestamp);
-            break;
-    }
+switch (key) {
+case KEY_Left:
+case CONTROLLER_Left:
+if (m_leftButton->isVisible()) page(m_page - 1);
+break;
+case KEY_Right:
+case CONTROLLER_Right:
+if (m_rightButton->isVisible()) page(m_page + 1);
+break;
+case KEY_Enter:
+onSearch(nullptr);
+break;
+default:
+CCLayer::keyDown(key, timestamp);
+break;
 }
-
+}
 void IDListLayer::keyBackClicked() {
-    onBack(nullptr);
+onBack(nullptr);
 }
-
 void IDListLayer::setIDPopupClosed(SetIDPopup*, int page) {
-    m_page = std::clamp<int>(page - 1, 0, (m_fullSearchResults.size() - 1) / 10);
-    showLoading();
-    populateList(m_query);
+m_page = std::clamp(page - 1, 0, (m_fullSearchResults.size() - 1) / 10);
+showLoading();
+populateList(m_query);
 }
-
 IDListLayer::~IDListLayer() {
-    auto glm = GameLevelManager::get();
-    if (glm->m_levelManagerDelegate == this) glm->m_levelManagerDelegate = nullptr;
+if (m_fetchedLevels) m_fetchedLevels->release();
+auto glm = GameLevelManager::get();
+if (glm->m_levelManagerDelegate == this) glm->m_levelManagerDelegate = nullptr;
 }
