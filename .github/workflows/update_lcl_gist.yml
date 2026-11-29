@@ -23,20 +23,21 @@ jobs:
           import json, os, requests
           from playwright.sync_api import sync_playwright
 
+          site_url = "https://" + "layout-challenge-list.layoutclist.workers.dev/#/"
           captured = {}
 
           with sync_playwright() as p:
               browser = p.chromium.launch(headless=True)
               page = browser.new_page()
 
-              # Automatically capture whatever _list.json URL the website loads
               def handle_response(response):
                   if "_list.json" in response.url and response.status == 200:
                       captured["url"] = response.url
                       captured["names"] = response.json()
 
               page.on("response", handle_response)
-              page.goto("https://workers.dev", wait_until="networkidle")
+              page.goto(site_url, wait_until="domcontentloaded", timeout=60000)
+              page.wait_for_timeout(5000)
 
               if "url" not in captured:
                   raise RuntimeError("Could not detect _list.json request on the page!")
