@@ -36,6 +36,9 @@ protected:
     int m_page = 0;
     std::string m_query;
     std::vector<std::string> m_fullSearchResults;
+    cocos2d::CCArray* m_fetchedLevels = nullptr;
+    std::vector<int> m_pendingPageIDs;
+    int m_pendingRequests = 0;
     geode::CopyableFunction<void(int)> m_aredlFailure;
     geode::CopyableFunction<void(int)> m_pemonlistFailure;
 
@@ -58,3 +61,4 @@ protected:
     void setupPageInfo(std::string, const char*) override;
     void setIDPopupClosed(SetIDPopup*, int) override;
 };
+
