@@ -23,18 +23,29 @@ jobs:
           import json, os, requests
           from playwright.sync_api import sync_playwright
 
+          captured = {}
+
           with sync_playwright() as p:
               browser = p.chromium.launch(headless=True)
               page = browser.new_page()
+
+              # Automatically capture whatever _list.json URL the website loads
+              def handle_response(response):
+                  if "_list.json" in response.url and response.status == 200:
+                      captured["url"] = response.url
+                      captured["names"] = response.json()
+
+              page.on("response", handle_response)
               page.goto("https://workers.dev", wait_until="networkidle")
 
-              # Run the exact same fetch logic inside the loaded browser page
-              result = page.evaluate("""async () => {
-                  const baseUrl = "./data";
-                  const listRes = await fetch(`${baseUrl}/_list.json`);
-                  if (!listRes.ok) throw new Error(`_list.json failed: ${listRes.status}`);
-                  const levelNames = await listRes.json();
+              if "url" not in captured:
+                  raise RuntimeError("Could not detect _list.json request on the page!")
 
+              base_url = captured["url"].rsplit("/", 1)[0]
+              level_names = captured["names"]
+              print(f"Detected base URL: {base_url} ({len(level_names)} levels)")
+
+              result = page.evaluate("""async ({ baseUrl, levelNames }) => {
                   const allLevels = [];
                   for (let i = 0; i < levelNames.length; i++) {
                       const name = levelNames[i];
@@ -49,7 +60,8 @@ jobs:
                       }
                   }
                   return allLevels;
-              }""")
+              }""", {"baseUrl": base_url, "levelNames": level_names})
+
               browser.close()
 
           if not result:
