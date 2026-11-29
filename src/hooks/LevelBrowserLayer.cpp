@@ -1,5 +1,6 @@
 #include "../classes/IDPackLayer.hpp"
-#include "../classes/IntegratedDemonlist.hpp"
+#include "../IntegratedDemonlist.hpp"
+#include <Geode/binding/FLAlertLayer.hpp>
 #include <Geode/binding/GJSearchObject.hpp>
 #include <Geode/cocos/layers_scenes_transitions_nodes/CCTransition.h>
 #include <Geode/modify/LevelBrowserLayer.hpp>
@@ -13,6 +14,7 @@ class $modify(IDLevelBrowserLayer, LevelBrowserLayer) {
 
         auto winSize = CCDirector::get()->getWinSize();
 
+        // 1. Originaler Button (nur bei Map Packs)
         if (object->m_searchType == SearchType::MapPack) {
             auto demonlistButtonSprite = CircleButtonSprite::createWithSprite("ID_demonBtn_001.png"_spr);
             demonlistButtonSprite->getTopNode()->setScale(1.0f);
@@ -30,6 +32,7 @@ class $modify(IDLevelBrowserLayer, LevelBrowserLayer) {
             addChild(menu, 2);
         }
 
+        // 2. Dein neuer LCL-Button (auf Search- / LevelBrowser-Seiten)
         if (object->m_searchType != SearchType::MapPack) {
             auto lclBtnSprite = CircleButtonSprite::createWithSpriteFrameName(
                 "GJ_starBtn_001.png",
