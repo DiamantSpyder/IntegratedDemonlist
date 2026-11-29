@@ -9,8 +9,10 @@ jobs:
   update-gist:
     runs-on: ubuntu-latest
     steps:
-      - name: Install curl_cffi
-        run: pip install curl_cffi
+      - name: Install Playwright
+        run: |
+          pip install playwright requests
+          playwright install chromium
 
       - name: Fetch LCL levels and update Gist
         env:
@@ -18,30 +20,42 @@ jobs:
           GIST_ID: 87c5d70573dd9a5a396bb6facc444b16
         run: |
           python3 - << 'EOF'
-          import json, os, urllib.parse
-          from curl_cffi import requests
+          import json, os, requests
+          from playwright.sync_api import sync_playwright
 
-          base_url = "https://workers.dev"
-          session = requests.Session(impersonate="chrome")
+          with sync_playwright() as p:
+              browser = p.chromium.launch(headless=True)
+              page = browser.new_page()
+              page.goto("https://workers.dev", wait_until="networkidle")
 
-          def fetch_json(url):
-              resp = session.get(url)
-              resp.raise_for_status()
-              return resp.json()
+              # Run the exact same fetch logic inside the loaded browser page
+              result = page.evaluate("""async () => {
+                  const baseUrl = "./data";
+                  const listRes = await fetch(`${baseUrl}/_list.json`);
+                  if (!listRes.ok) throw new Error(`_list.json failed: ${listRes.status}`);
+                  const levelNames = await listRes.json();
 
-          names = fetch_json(f"{base_url}/_list.json")
-          result = []
+                  const allLevels = [];
+                  for (let i = 0; i < levelNames.length; i++) {
+                      const name = levelNames[i];
+                      const res = await fetch(`${baseUrl}/${encodeURIComponent(name)}.json`);
+                      if (res.ok) {
+                          const data = await res.json();
+                          allLevels.push({
+                              position: i + 1,
+                              level_id: Number(data.id),
+                              name: data.name
+                          });
+                      }
+                  }
+                  return allLevels;
+              }""")
+              browser.close()
 
-          for idx, name in enumerate(names, start=1):
-              encoded = urllib.parse.quote(name)
-              data = fetch_json(f"{base_url}/{encoded}.json")
-              result.append({
-                  "position": idx,
-                  "level_id": int(data["id"]),
-                  "name": data["name"]
-              })
+          if not result:
+              raise RuntimeError("Fetched 0 levels from LCL!")
 
-          patch_resp = session.patch(
+          patch_resp = requests.patch(
               f"https://github.com{os.environ['GIST_ID']}",
               headers={
                   "Authorization": f"token {os.environ['GIST_TOKEN']}",
