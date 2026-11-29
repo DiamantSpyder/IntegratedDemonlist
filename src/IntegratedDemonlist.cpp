@@ -11,7 +11,7 @@ bool IntegratedDemonlist::pemonlistLoaded = false;
 
 void IntegratedDemonlist::loadAREDL(TaskHolder<web::WebResponse>& listener, Function<void()> success, CopyableFunction<void(int)> failure) {
     listener.spawn(
-        web::WebRequest().get("https://gist.githubusercontent.com/DiamantSpyder/87c5d70573dd9a5a396bb6facc444b16/raw/f24a6a7af561fc93cb3bb425753c1da6c148b88e/levels_lcl_list"),
+        web::WebRequest().get("https://gist.githubusercontent.com/DiamantSpyder/87c5d70573dd9a5a396bb6facc444b16/raw/levels_lcl_list"),
         [failure = std::move(failure), success = std::move(success)](web::WebResponse res) mutable {
             if (!res.ok()) return failure(res.code());
 
