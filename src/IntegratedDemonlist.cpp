@@ -40,3 +40,10 @@ void IntegratedDemonlist::loadAREDL(TaskHolder<web::WebResponse>& listener, Func
         }
     );
 }
+
+void IntegratedDemonlist::loadPemonlist(TaskHolder<web::WebResponse>& listener, Function<void()> success, CopyableFunction<void(int)> failure) {
+    pemonlistLoaded = true;
+    pemonlist.clear();
+    success();
+}
+
