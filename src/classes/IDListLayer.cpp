@@ -33,9 +33,9 @@ CCScene* IDListLayer::scene() {
 
 bool pemonlistEnabled = false;
 constexpr std::string_view aredlInfo =
-    "The <cg>All Rated Extreme Demons List</c> (<cg>AREDL</c>) is an <cp>unofficial ranking</c> "
-    "of all rated <cj>classic mode</c> <cr>extreme demons</c> in Geometry Dash.\n"
-    "It is managed by <cy>C6Carbon</c> and <cy>Padahk</c>.";
+    "The <cg>Layout Challenge List</c> (<cg>LCL</c>) is a <cp>Challenge List</c> "
+    "containing <cj>Challenges</c> <cr>without decoration</c>.\n"
+    "It is owned by <cy>Anglerfish</c> and <cy>Bepos</c>.";
 constexpr std::string_view pemonlistInfo =
     "The <cg>Pemonlist</c> is an <cp>unofficial ranking</c> of the top 150 <cj>platformer mode</c> <cr>demons</c> in Geometry Dash.\n"
     "It is managed by <cy>camila314</c>, <cy>Extatica</c>, <cy>IvanCrafter026</c>, <cy>Megu</c>, <cy>Voiddle</c>, "
@@ -76,7 +76,7 @@ bool IDListLayer::init() {
     m_countLabel->setID("level-count-label");
     addChild(m_countLabel);
 
-    m_list = GJListLayer::create(nullptr, pemonlistEnabled ? "Pemonlist" : "All Rated Extreme Demons List", { 0, 0, 0, 180 }, 356.0f, 220.0f, 0);
+    m_list = GJListLayer::create(nullptr, pemonlistEnabled ? "Pemonlist" : "Layout Challenge List", { 0, 0, 0, 180 }, 356.0f, 220.0f, 0);
     m_list->setPosition(winSize / 2.0f - m_list->getContentSize() / 2.0f);
     m_list->setID("GJListLayer");
     addChild(m_list, 2);
@@ -98,7 +98,7 @@ bool IDListLayer::init() {
     m_searchButton->setID("search-button");
     m_searchBarMenu->addChild(m_searchButton);
 
-    m_searchBar = TextInput::create(310.0f, "Search Demons...");
+    m_searchBar = TextInput::create(310.0f, "Search Challenges...");
     m_searchBar->setPosition({ 165.0f, 15.0f });
     m_searchBar->setAlignment(Label::Alignment::Left);
     m_searchBar->setPlaceholderScale(0.4f);
@@ -134,14 +134,14 @@ bool IDListLayer::init() {
     m_rightButton->setID("next-page-button");
     menu->addChild(m_rightButton);
 
-    m_infoButton = InfoAlertButton::create(pemonlistEnabled ? "Pemonlist" : "All Rated Extreme Demons List",
+    m_infoButton = InfoAlertButton::create(pemonlistEnabled ? "Pemonlist" : "Layout Challenge List",
         pemonlistEnabled ? std::string(pemonlistInfo) : std::string(aredlInfo), 1.0f);
     m_infoButton->setPosition({ 30.0f, 30.0f });
     m_infoButton->setID("info-button");
     menu->addChild(m_infoButton, 2);
 
     m_aredlFailure = [this](int code) {
-        FLAlertLayer::create(fmt::format("Load Failed ({})", code).c_str(), "Failed to load AREDL. Please try again later.", "OK")->show();
+        FLAlertLayer::create(fmt::format("Load Failed ({})", code).c_str(), "Failed to load LCL. Please try again later.", "OK")->show();
         m_loadingCircle->setVisible(false);
     };
 
@@ -284,7 +284,7 @@ void IDListLayer::onStar(CCObject* sender) {
         listTitle->setString("All Rated Extreme Demons List");
         listTitle->limitLabelWidth(280.0f, 0.8f, 0.0f);
     }
-    m_infoButton->m_title = "All Rated Extreme Demons List";
+    m_infoButton->m_title = "Layout Challenge List";
     m_infoButton->m_description = aredlInfo;
     m_fullSearchResults.clear();
     if (IntegratedDemonlist::aredlLoaded) {
