@@ -7,8 +7,6 @@
 
 using namespace geode::prelude;
 
-std::set<int> loadedDemons;
-
 class $modify(IDLevelCell, LevelCell) {
     struct Fields {
         TaskHolder<web::WebResponse> m_listener;
@@ -22,71 +20,31 @@ class $modify(IDLevelCell, LevelCell) {
     void loadFromLevel(GJGameLevel* level) {
         LevelCell::loadFromLevel(level);
 
-        auto platformer = level->isPlatformer();
-        auto difficulty = level->m_demonDifficulty;
-        if (level->m_levelType == GJLevelType::Editor || level->m_demon.value() <= 0 ||
-            (!platformer && difficulty < 6) || (platformer && difficulty != 0 && difficulty < 5)) return;
+        if (level->m_levelType == GJLevelType::Editor) return;
 
         auto levelID = level->m_levelID.value();
+        if (levelID <= 0) return;
+
+        if (!IntegratedDemonlist::aredlLoaded) {
+            IntegratedDemonlist::loadAREDL(
+                m_fields->m_listener,
+                [this, levelID] {
+                    std::vector<int> positions;
+                    for (auto& demon : IntegratedDemonlist::aredl) {
+                        if (demon.id == levelID) positions.push_back(demon.position);
+                    }
+                    if (!positions.empty()) addRank(positions);
+                },
+                [](int) {}
+            );
+            return;
+        }
+
         std::vector<int> positions;
-        for (auto& demon : platformer ? IntegratedDemonlist::pemonlist : IntegratedDemonlist::aredl) {
+        for (auto& demon : IntegratedDemonlist::aredl) {
             if (demon.id == levelID) positions.push_back(demon.position);
         }
-        if (!positions.empty()) return addRank(positions);
-
-        if (loadedDemons.contains(levelID)) return;
-        loadedDemons.insert(levelID);
-
-        m_fields->m_listener.spawn(
-            web::WebRequest().get(platformer
-                ? fmt::format("https://pemonlist.com/api/level/{}?version=2", levelID)
-                : fmt::format("https://api.aredl.net/v2/api/aredl/levels/{}", levelID)),
-            [this, levelID, levelName = std::string(level->m_levelName), platformer, twoPlayer = level->m_twoPlayerMode](
-                web::WebResponse res
-            ) mutable {
-                if (!res.ok()) return;
-
-                auto json = res.json();
-                if (!json.isOk()) return;
-
-                auto position = json.unwrap().get<int>(platformer ? "placement" : "position");
-                if (!position.isOk()) return;
-
-                auto position1 = position.unwrap();
-                if (platformer && position1 > 150) return;
-
-                IDListDemon demon(levelID, position1, levelName);
-                auto& list = platformer ? IntegratedDemonlist::pemonlist : IntegratedDemonlist::aredl;
-                if (!std::ranges::contains(list, demon)) {
-                    list.push_back(std::move(demon));
-                }
-
-                std::vector<int> positions = { position1 };
-                if (platformer || !twoPlayer) return addRank(positions);
-
-                m_fields->m_listener.spawn(
-                    web::WebRequest().get(fmt::format("https://api.aredl.net/v2/api/aredl/levels/{}_2p", levelID)),
-                    [this, levelID, levelName, positions](web::WebResponse res) mutable {
-                        if (!res.ok()) return addRank(positions);
-
-                        auto json = res.json();
-                        if (!json.isOk()) return addRank(positions);
-
-                        auto position = json.unwrap().get<int>("position");
-                        if (!position.isOk()) return addRank(positions);
-
-                        auto position2 = position.unwrap();
-                        IDListDemon demon(levelID, position2, levelName);
-                        if (!std::ranges::contains(IntegratedDemonlist::aredl, demon)) {
-                            IntegratedDemonlist::aredl.push_back(std::move(demon));
-                        }
-
-                        positions.push_back(position2);
-                        addRank(positions);
-                    }
-                );
-            }
-        );
+        if (!positions.empty()) addRank(positions);
     }
 
     void addRank(const std::vector<int>& positions) {
@@ -100,13 +58,13 @@ class $modify(IDLevelCell, LevelCell) {
             if (it != positions.begin()) positionsStr.append('/');
             positionsStr.append("#{}", *it);
         }
-        if (m_level->isPlatformer()) positionsStr.append(" Pemonlist");
-        else positionsStr.append(" AREDL");
+        positionsStr.append(" LCL");
 
         auto rankTextNode = CCLabelBMFont::create(positionsStr.c_str(), "chatFont.fnt");
         rankTextNode->setPosition({ 346.0f, dailyLevel ? 6.0f : 1.0f });
         rankTextNode->setAnchorPoint({ 1.0f, 0.0f });
         rankTextNode->setScale(m_compactView ? 0.45f : 0.6f);
+
         auto rlc = Loader::get()->getLoadedMod("raydeeux.revisedlevelcells");
         if (rlc && rlc->getSettingValue<bool>("enabled") && rlc->getSettingValue<bool>("blendingText")) {
             rankTextNode->setBlendFunc({ GL_ONE_MINUS_DST_COLOR, GL_ONE_MINUS_SRC_ALPHA });
