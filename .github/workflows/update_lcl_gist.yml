@@ -68,8 +68,9 @@ jobs:
           if not result:
               raise RuntimeError("Fetched 0 levels from LCL!")
 
+                   api_url = "https://" + "://github.com" + os.environ["GIST_ID"]
           patch_resp = requests.patch(
-              f"https://github.com{os.environ['GIST_ID']}",
+              api_url,
               headers={
                   "Authorization": f"token {os.environ['GIST_TOKEN']}",
                   "Accept": "application/vnd.github+json"
@@ -84,4 +85,3 @@ jobs:
           )
           patch_resp.raise_for_status()
           print(f"Gist updated successfully with {len(result)} levels!")
-          EOF
