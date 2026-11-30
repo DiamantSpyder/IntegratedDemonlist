@@ -22,14 +22,14 @@
     },
     "settings": {
         "enable-rank": {
-            "name": "Enable Demon Ranking Text",
-            "description": "Whether or not to display the demon ranking text.",
+            "name": "Enable Level Ranking Text",
+            "description": "Whether or not to display the level ranking text.",
             "type": "bool",
             "default": true
         },
         "white-rank": {
-            "name": "White Demon Ranking Text",
-            "description": "Whether or not to display the demon ranking text in white.",
+            "name": "White Level Ranking Text",
+            "description": "Whether or not to display the level ranking text in white.",
             "type": "bool",
             "enable-if": "enable-rank",
             "default": false
@@ -39,9 +39,9 @@
         "geode.node-ids": ">=v1.9.0"
     },
     "links": {
-        "community": "https://discord.gg/QVKmbvBXA7",
+        "community": "https://discord.gg/Byw6TVC3xQ",
         "source": "https://github.com/hiimjasmine00/IntegratedDemonlist",
-        "homepage": "https://www.hiimjasmine00.com"
+        "homepage": "https://layout-challenge-list.layoutclist.workers.dev/#/"
     },
     "tags": [
         "content",
