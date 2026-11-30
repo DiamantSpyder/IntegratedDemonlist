@@ -2,8 +2,8 @@ name: Update LCL Gist
 
 on:
   schedule:
-    - cron: '0 */6 * * *' # Runs automatically every 6 hours
-  workflow_dispatch:      # Lets you trigger a manual update anytime with 1 click
+    - cron: '0 */6 * * *'
+  workflow_dispatch:
 
 jobs:
   update-gist:
@@ -11,16 +11,13 @@ jobs:
     steps:
       - name: Install Playwright
         run: |
-          pip install playwright requests
+          pip install playwright
           playwright install chromium
 
-      - name: Fetch LCL levels and update Gist
-        env:
-          GIST_TOKEN: ${{ secrets.GIST_TOKEN }}
-          GIST_ID: 87c5d70573dd9a5a396bb6facc444b16
+      - name: Fetch LCL levels
         run: |
-          python3 - << 'EOF'
-          import json, os, requests
+          python3 -c '
+          import json
           from playwright.sync_api import sync_playwright
 
           site_url = "https://" + "layout-challenge-list.layoutclist.workers.dev/#/"
@@ -68,20 +65,12 @@ jobs:
           if not result:
               raise RuntimeError("Fetched 0 levels from LCL!")
 
-                   api_url = "https://" + "://github.com" + os.environ["GIST_ID"]
-          patch_resp = requests.patch(
-              api_url,
-              headers={
-                  "Authorization": f"token {os.environ['GIST_TOKEN']}",
-                  "Accept": "application/vnd.github+json"
-              },
-              json={
-                  "files": {
-                      "levels_lcl_list": {
-                          "content": json.dumps(result, indent=2)
-                      }
-                  }
-              }
-          )
-          patch_resp.raise_for_status()
-          print(f"Gist updated successfully with {len(result)} levels!")
+          with open("levels_lcl_list", "w", encoding="utf-8") as f:
+              json.dump(result, f, indent=2)
+          print(f"Saved {len(result)} levels to levels_lcl_list")
+          '
+
+      - name: Update Gist
+        env:
+          GH_TOKEN: ${{ secrets.GIST_TOKEN }}
+        run: gh gist edit 87c5d70573dd9a5a396bb6facc444b16 levels_lcl_list
