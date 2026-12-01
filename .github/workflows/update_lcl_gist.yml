@@ -52,7 +52,7 @@ jobs:
                       const res = await fetch(`${baseUrl}/${encodeURIComponent(name)}.json`);
                       if (res.ok) {
                           const text = await res.text();
-                          const cleaned = text.replace(/,\s*([\]}])/g, "$1");
+                          const cleaned = text.replace(/,\\s*([\\]}])/g, "$1");
                           const data = JSON.parse(cleaned);
                           allLevels.push({
                               position: i + 1,
@@ -83,7 +83,7 @@ jobs:
           print(f"Saved {len(main_levels)} main levels and {len(pending_levels)} pending levels.")
           '
 
-          - name: Update Gist
+      - name: Update Gist
         env:
           GH_TOKEN: ${{ secrets.GIST_TOKEN }}
         run: |
