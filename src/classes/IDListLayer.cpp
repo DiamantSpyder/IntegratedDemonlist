@@ -305,7 +305,7 @@ void IDListLayer::onMoon(CCObject* sender) {
     m_moonToggle->setColor({ 255, 255, 255 });
     showLoading();
     if (auto listTitle = static_cast<CCLabelBMFont*>(m_list->getChildByID("title"))) {
-        listTitle->setString("Pemonlist");
+        listTitle->setString("LCL Pending");
         listTitle->limitLabelWidth(280.0f, 0.8f, 0.0f);
     }
     m_infoButton->m_title = "Pending List";
