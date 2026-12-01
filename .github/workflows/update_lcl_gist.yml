@@ -14,17 +14,15 @@ jobs:
           pip install playwright
           playwright install chromium
 
-      - name: Fetch LCL levels
+      - name: Fetch Main and Pending LCL lists
         run: |
           python3 -c '
           import json
           from playwright.sync_api import sync_playwright
 
-          site_url = "https://" + "layout-challenge-list.layoutclist.workers.dev/#/"
-          captured = {}
-
-          with sync_playwright() as p:
-              browser = p.chromium.launch(headless=True)
+          def scrape_list(browser, subdomain):
+              site_url = "https://" + subdomain + ".layoutclist.workers.dev/#/"
+              captured = {}
               page = browser.new_page()
 
               def handle_response(response):
@@ -37,11 +35,11 @@ jobs:
               page.wait_for_timeout(5000)
 
               if "url" not in captured:
-                  raise RuntimeError("Could not detect _list.json request on the page!")
+                  raise RuntimeError(f"Could not detect _list.json on {subdomain}!")
 
-              base_url = captured["url"].rsplit("/", 1)[0]
+              base_url = captured["url"].rsplit("/", 1)
               level_names = captured["names"]
-              print(f"Detected base URL: {base_url} ({len(level_names)} levels)")
+              print(f"[{subdomain}] Detected base URL: {base_url} ({len(level_names)} levels)")
 
               result = page.evaluate("""async ({ baseUrl, levelNames }) => {
                   const allLevels = [];
@@ -60,17 +58,26 @@ jobs:
                   return allLevels;
               }""", {"baseUrl": base_url, "levelNames": level_names})
 
+              page.close()
+              return result
+
+          with sync_playwright() as p:
+              browser = p.chromium.launch(headless=True)
+              main_levels = scrape_list(browser, "layout-challenge-list")
+              pending_levels = scrape_list(browser, "lcl-pendant")
               browser.close()
 
-          if not result:
-              raise RuntimeError("Fetched 0 levels from LCL!")
+          if not main_levels:
+              raise RuntimeError("Fetched 0 main levels!")
 
           with open("levels_lcl_list", "w", encoding="utf-8") as f:
-              json.dump(result, f, indent=2)
-          print(f"Saved {len(result)} levels to levels_lcl_list")
+              json.dump(main_levels, f, indent=2)
+          with open("levels_lcl_pending", "w", encoding="utf-8") as f:
+              json.dump(pending_levels, f, indent=2)
+          print(f"Saved {len(main_levels)} main levels and {len(pending_levels)} pending levels.")
           '
 
       - name: Update Gist
         env:
           GH_TOKEN: ${{ secrets.GIST_TOKEN }}
-        run: gh gist edit 87c5d70573dd9a5a396bb6facc444b16 levels_lcl_list
+        run: gh gist edit 87c5d70573dd9a5a396bb6facc444b16 --add levels_lcl_pending && gh gist edit 87c5d70573dd9a5a396bb6facc444b16 levels_lcl_list levels_lcl_pending
