@@ -42,9 +42,34 @@ void IntegratedDemonlist::loadAREDL(TaskHolder<web::WebResponse>& listener, Func
 }
 
 void IntegratedDemonlist::loadPemonlist(TaskHolder<web::WebResponse>& listener, Function<void()> success, CopyableFunction<void(int)> failure) {
-    pemonlistLoaded = true;
-    pemonlist.clear();
-    success();
+    listener.spawn(
+        web::WebRequest().get("https://githubusercontent.com"),
+        [failure = std::move(failure), success = std::move(success)](web::WebResponse res) mutable {
+            if (!res.ok()) return failure(res.code());
+
+            pemonlistLoaded = true;
+            pemonlist.clear();
+
+            for (auto& level : jasmine::web::getArray(res)) {
+                auto id = level.get<int>("level_id");
+                if (!id.isOk()) continue;
+
+                auto position = level.get<int>("position");
+                if (!position.isOk()) continue;
+
+                auto name = level.get<std::string>("name");
+                if (!name.isOk()) continue;
+
+                IDListDemon demon(id.unwrap(), position.unwrap(), std::move(name).unwrap());
+
+                pemonlist.insert(std::ranges::upper_bound(pemonlist, demon, [](const IDListDemon& a, const IDListDemon& b) {
+                    return a.position < b.position;
+                }), std::move(demon));
+            }
+
+            success();
+        }
+    );
 }
 
 void IntegratedDemonlist::loadAREDLPacks(TaskHolder<web::WebResponse>& listener, Function<void()> success, CopyableFunction<void(int)> failure) {
