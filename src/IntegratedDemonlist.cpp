@@ -43,7 +43,7 @@ void IntegratedDemonlist::loadAREDL(TaskHolder<web::WebResponse>& listener, Func
 
 void IntegratedDemonlist::loadPemonlist(TaskHolder<web::WebResponse>& listener, Function<void()> success, CopyableFunction<void(int)> failure) {
     listener.spawn(
-        web::WebRequest().get("https://githubusercontent.com"),
+        web::WebRequest().get("https://gist.githubusercontent.com/DiamantSpyder/87c5d70573dd9a5a396bb6facc444b16/raw/levels_lcl_pending"),
         [failure = std::move(failure), success = std::move(success)](web::WebResponse res) mutable {
             if (!res.ok()) return failure(res.code());
 
