@@ -39,9 +39,8 @@ constexpr std::string_view aredlInfo =
     "containing <cj>Challenges</c> <cr>without decoration</c>.\n"
     "It is owned by <cy>Anglerfish</c> and <cy>Bepos</c>.";
 constexpr std::string_view pemonlistInfo =
-    "The <cg>Pemonlist</c> is an <cp>unofficial ranking</c> of the top 150 <cj>platformer mode</c> <cr>demons</c> in Geometry Dash.\n"
-    "It is managed by <cy>camila314</c>, <cy>Extatica</c>, <cy>IvanCrafter026</c>, <cy>Megu</c>, <cy>Voiddle</c>, "
-    "<cy>FakeHATETAG</c>, and <cy>Enzo1141</c>.";
+    "The <cg>LCL Pendant</c> (<cg>LCLP</c>) is the pending list for <cj>Challenges</c> "
+    "awaiting verification on the <cg>Layout Challenge List</c>.";
 
 bool IDListLayer::init() {
     if (!CCLayer::init()) return false;
@@ -78,7 +77,7 @@ bool IDListLayer::init() {
     m_countLabel->setID("level-count-label");
     addChild(m_countLabel);
 
-    m_list = GJListLayer::create(nullptr, pemonlistEnabled ? "Pemonlist" : "Layout Challenge List", { 0, 0, 0, 180 }, 356.0f, 220.0f, 0);
+    m_list = GJListLayer::create(nullptr, pemonlistEnabled ? "Pending List" : "Layout Challenge List", { 0, 0, 0, 180 }, 356.0f, 220.0f, 0);
     m_list->setPosition(winSize / 2.0f - m_list->getContentSize() / 2.0f);
     m_list->setID("GJListLayer");
     addChild(m_list, 2);
@@ -136,7 +135,7 @@ bool IDListLayer::init() {
     m_rightButton->setID("next-page-button");
     menu->addChild(m_rightButton);
 
-    m_infoButton = InfoAlertButton::create(pemonlistEnabled ? "Pemonlist" : "Layout Challenge List",
+    m_infoButton = InfoAlertButton::create(pemonlistEnabled ? "Pending List" : "Layout Challenge List",
         pemonlistEnabled ? std::string(pemonlistInfo) : std::string(aredlInfo), 1.0f);
     m_infoButton->setPosition({ 30.0f, 30.0f });
     m_infoButton->setID("info-button");
@@ -148,7 +147,7 @@ bool IDListLayer::init() {
     };
 
     m_pemonlistFailure = [this](int code) {
-        FLAlertLayer::create(fmt::format("Load Failed ({})", code).c_str(), "Failed to load Pemonlist. Please try again later.", "OK")->show();
+        FLAlertLayer::create(fmt::format("Load Failed ({})", code).c_str(), "Failed to load PLCL. Please try again later.", "OK")->show();
         m_loadingCircle->setVisible(false);
     };
 
@@ -309,7 +308,7 @@ void IDListLayer::onMoon(CCObject* sender) {
         listTitle->setString("Pemonlist");
         listTitle->limitLabelWidth(280.0f, 0.8f, 0.0f);
     }
-    m_infoButton->m_title = "Pemonlist";
+    m_infoButton->m_title = "Pending List";
     m_infoButton->m_description = pemonlistInfo;
     m_fullSearchResults.clear();
     if (IntegratedDemonlist::pemonlistLoaded) {
