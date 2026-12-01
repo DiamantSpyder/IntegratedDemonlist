@@ -83,9 +83,9 @@ jobs:
           print(f"Saved {len(main_levels)} main levels and {len(pending_levels)} pending levels.")
           '
 
-      - name: Update Gist
+          - name: Update Gist
         env:
           GH_TOKEN: ${{ secrets.GIST_TOKEN }}
         run: |
-          gh gist edit 87c5d70573dd9a5a396bb6facc444b16 levels_lcl_list
-          gh gist edit 87c5d70573dd9a5a396bb6facc444b16 --add levels_lcl_pending || gh gist edit 87c5d70573dd9a5a396bb6facc444b16 levels_lcl_pending
+          gh gist edit 87c5d70573dd9a5a396bb6facc444b16 -f levels_lcl_list levels_lcl_list
+          gh gist edit 87c5d70573dd9a5a396bb6facc444b16 -f levels_lcl_pending levels_lcl_pending
