@@ -17,8 +17,12 @@ jobs:
       - name: Fetch Main and Pending LCL lists
         run: |
           python3 -c '
-          import json
+          import json, re
           from playwright.sync_api import sync_playwright
+
+          def parse_lenient_json(text):
+              cleaned = re.sub(r",\s*([\]}])", r"\1", text)
+              return json.loads(cleaned)
 
           def scrape_list(browser, subdomain):
               site_url = "https://" + subdomain + ".layoutclist.workers.dev/#/"
@@ -28,16 +32,16 @@ jobs:
               def handle_response(response):
                   if "_list.json" in response.url and response.status == 200:
                       captured["url"] = response.url
-                      captured["names"] = response.json()
+                      captured["names"] = parse_lenient_json(response.text())
 
               page.on("response", handle_response)
               page.goto(site_url, wait_until="domcontentloaded", timeout=60000)
               page.wait_for_timeout(5000)
 
-              if "url" not in captured:
+              if "names" not in captured:
                   raise RuntimeError(f"Could not detect _list.json on {subdomain}!")
 
-              base_url = captured["url"].rsplit("/", 1)
+              base_url = captured["url"].replace("/_list.json", "")
               level_names = captured["names"]
               print(f"[{subdomain}] Detected base URL: {base_url} ({len(level_names)} levels)")
 
@@ -47,7 +51,9 @@ jobs:
                       const name = levelNames[i];
                       const res = await fetch(`${baseUrl}/${encodeURIComponent(name)}.json`);
                       if (res.ok) {
-                          const data = await res.json();
+                          const text = await res.text();
+                          const cleaned = text.replace(/,\s*([\]}])/g, "$1");
+                          const data = JSON.parse(cleaned);
                           allLevels.push({
                               position: i + 1,
                               level_id: Number(data.id),
@@ -80,4 +86,4 @@ jobs:
       - name: Update Gist
         env:
           GH_TOKEN: ${{ secrets.GIST_TOKEN }}
-        run: gh gist edit 87c5d70573dd9a5a396bb6facc444b16 --add levels_lcl_pending && gh gist edit 87c5d70573dd9a5a396bb6facc444b16 levels_lcl_list levels_lcl_pending
+        run: gh gist edit 87c5d70573dd9a5a396bb6facc444b16 --add levels_lcl_pending || true && gh gist edit 87c5d70573dd9a5a396bb6facc444b16 levels_lcl_list levels_lcl_pending
