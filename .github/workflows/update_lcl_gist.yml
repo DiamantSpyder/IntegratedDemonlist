@@ -48,9 +48,10 @@ jobs:
               if "names" not in captured:
                   raise RuntimeError(f"Could not detect level list JSON on {route}!")
 
-              base_url = captured["url"].rsplit("/", 1)[0]
+              list_url = captured["url"]
+              base_url = re.sub(r"/[^/]+\.json$", "", list_url)
               level_names = captured["names"]
-              print(f"[{route}] Detected list URL: {captured[\"url\"]} ({len(level_names)} levels)")
+              print(f"[{route}] Detected list URL: {list_url} ({len(level_names)} levels)")
 
               result = page.evaluate("""async ({ baseUrl, levelNames }) => {
                   const allLevels = [];
@@ -87,7 +88,7 @@ jobs:
               json.dump(main_levels, f, indent=2)
           with open("levels_lcl_pending", "w", encoding="utf-8") as f:
               json.dump(pending_levels, f, indent=2)
-          print(f"Saved {len(main_levels)} main levels and {len(pending_levels)} pending levels.")
+          print("Saved", len(main_levels), "main levels and", len(pending_levels), "pending levels.")
           '
 
       - name: Update Gist
