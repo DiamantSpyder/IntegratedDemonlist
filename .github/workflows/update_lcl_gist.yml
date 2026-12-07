@@ -17,78 +17,55 @@ jobs:
       - name: Fetch Main and Pending LCL lists
         run: |
           python3 -c '
-          import json, re
+          import json
           from playwright.sync_api import sync_playwright
 
-          def parse_lenient_json(text):
-              cleaned = re.sub(r",\s*([\]}])", r"\1", text)
-              return json.loads(cleaned)
-
-          base_site = "https://" + "layout-challenge-list.layoutclist.workers.dev"
-
-          def scrape_route(browser, route):
-              captured = {}
-              page = browser.new_page()
-
-              def handle_response(response):
-                  url = response.url
-                  if response.status == 200 and ".json" in url and "names" not in captured:
-                      try:
-                          data = parse_lenient_json(response.text())
-                          if isinstance(data, list) and all(isinstance(x, str) for x in data):
-                              captured["url"] = url
-                              captured["names"] = data
-                      except Exception:
-                          pass
-
-              page.on("response", handle_response)
-              page.goto(base_site + route, wait_until="domcontentloaded", timeout=60000)
-              page.wait_for_timeout(5000)
-
-              if "names" not in captured:
-                  raise RuntimeError(f"Could not detect level list JSON on {route}!")
-
-              list_url = captured["url"]
-              base_url = re.sub(r"/[^/]+\.json$", "", list_url)
-              level_names = captured["names"]
-              print(f"[{route}] Detected list URL: {list_url} ({len(level_names)} levels)")
-
-              result = page.evaluate("""async ({ baseUrl, levelNames }) => {
-                  const allLevels = [];
-                  for (let i = 0; i < levelNames.length; i++) {
-                      const name = levelNames[i];
-                      const res = await fetch(`${baseUrl}/${encodeURIComponent(name)}.json`);
-                      if (res.ok) {
-                          const text = await res.text();
-                          const cleaned = text.replace(/,\\s*([\\]}])/g, "$1");
-                          const data = JSON.parse(cleaned);
-                          allLevels.push({
-                              position: i + 1,
-                              level_id: Number(data.id),
-                              name: data.name
-                          });
-                      }
-                  }
-                  return allLevels;
-              }""", {"baseUrl": base_url, "levelNames": level_names})
-
-              page.close()
-              return result
+          site_url = "https://" + "layout-challenge-list.layoutclist.workers.dev/#/"
 
           with sync_playwright() as p:
               browser = p.chromium.launch(headless=True)
-              main_levels = scrape_route(browser, "/#/")
-              pending_levels = scrape_route(browser, "/#/pendant")
+              page = browser.new_page()
+              page.goto(site_url, wait_until="domcontentloaded", timeout=60000)
+              page.wait_for_timeout(3000)
+
+              data = page.evaluate("""async () => {
+                  const parseLenient = (text) => JSON.parse(text.replace(/,\\s*([\\]}])/g, "$1"));
+
+                  const fetchFolder = async (folderPath) => {
+                      const listRes = await fetch(`${folderPath}/_list.json`);
+                      if (!listRes.ok) throw new Error(`Failed to fetch ${folderPath}/_list.json: ${listRes.status}`);
+                      const names = parseLenient(await listRes.text());
+
+                      const out = [];
+                      for (let i = 0; i < names.length; i++) {
+                          const res = await fetch(`${folderPath}/${encodeURIComponent(names[i])}.json`);
+                          if (res.ok) {
+                              const d = parseLenient(await res.text());
+                              out.push({
+                                  position: i + 1,
+                                  level_id: Number(d.id),
+                                  name: d.name
+                              });
+                          }
+                      }
+                      return out;
+                  };
+
+                  const mainLevels = await fetchFolder("./data");
+                  const pendingLevels = await fetchFolder("./data/pendant");
+                  return { mainLevels, pendingLevels };
+              }""")
+
               browser.close()
 
-          if not main_levels:
+          if not data["mainLevels"]:
               raise RuntimeError("Fetched 0 main levels!")
 
           with open("levels_lcl_list", "w", encoding="utf-8") as f:
-              json.dump(main_levels, f, indent=2)
+              json.dump(data["mainLevels"], f, indent=2)
           with open("levels_lcl_pending", "w", encoding="utf-8") as f:
-              json.dump(pending_levels, f, indent=2)
-          print("Saved", len(main_levels), "main levels and", len(pending_levels), "pending levels.")
+              json.dump(data["pendingLevels"], f, indent=2)
+          print("Saved", len(data["mainLevels"]), "main levels and", len(data["pendingLevels"]), "pending levels.")
           '
 
       - name: Update Gist
