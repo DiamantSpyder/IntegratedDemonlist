@@ -24,26 +24,33 @@ jobs:
               cleaned = re.sub(r",\s*([\]}])", r"\1", text)
               return json.loads(cleaned)
 
-          def scrape_list(browser, subdomain):
-              site_url = "https://" + subdomain + ".layoutclist.workers.dev/#/"
+          base_site = "https://" + "layout-challenge-list.layoutclist.workers.dev"
+
+          def scrape_route(browser, route):
               captured = {}
               page = browser.new_page()
 
               def handle_response(response):
-                  if "_list.json" in response.url and response.status == 200:
-                      captured["url"] = response.url
-                      captured["names"] = parse_lenient_json(response.text())
+                  url = response.url
+                  if response.status == 200 and ".json" in url and "names" not in captured:
+                      try:
+                          data = parse_lenient_json(response.text())
+                          if isinstance(data, list) and all(isinstance(x, str) for x in data):
+                              captured["url"] = url
+                              captured["names"] = data
+                      except Exception:
+                          pass
 
               page.on("response", handle_response)
-              page.goto(site_url, wait_until="domcontentloaded", timeout=60000)
+              page.goto(base_site + route, wait_until="domcontentloaded", timeout=60000)
               page.wait_for_timeout(5000)
 
               if "names" not in captured:
-                  raise RuntimeError(f"Could not detect _list.json on {subdomain}!")
+                  raise RuntimeError(f"Could not detect level list JSON on {route}!")
 
-              base_url = captured["url"].replace("/_list.json", "")
+              base_url = captured["url"].rsplit("/", 1)[0]
               level_names = captured["names"]
-              print(f"[{subdomain}] Detected base URL: {base_url} ({len(level_names)} levels)")
+              print(f"[{route}] Detected list URL: {captured[\"url\"]} ({len(level_names)} levels)")
 
               result = page.evaluate("""async ({ baseUrl, levelNames }) => {
                   const allLevels = [];
@@ -69,8 +76,8 @@ jobs:
 
           with sync_playwright() as p:
               browser = p.chromium.launch(headless=True)
-              main_levels = scrape_list(browser, "layout-challenge-list")
-              pending_levels = scrape_list(browser, "lcl-pendant")
+              main_levels = scrape_route(browser, "/#/")
+              pending_levels = scrape_route(browser, "/#/pendant")
               browser.close()
 
           if not main_levels:
